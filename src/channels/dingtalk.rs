@@ -288,11 +288,10 @@ impl Channel for DingTalkChannel {
     async fn send(&self, message: &SendMessage) -> anyhow::Result<()> {
         let token = self.get_access_token().await?;
 
-        let title = message.subject.as_deref().unwrap_or("ZeroClaw");
-
+        // Use sampleText (plain text) to avoid markdown template param format errors.
+        // msgParam for sampleText: {"content": "..."}
         let msg_param = serde_json::json!({
-            "text": message.content,
-            "title": title,
+            "content": message.content,
         });
 
         let (url, body) = if Self::is_group_recipient(&message.recipient) {
@@ -301,7 +300,7 @@ impl Channel for DingTalkChannel {
                 serde_json::json!({
                     "robotCode": self.client_id,
                     "openConversationId": message.recipient,
-                    "msgKey": "sampleMarkdown",
+                    "msgKey": "sampleText",
                     "msgParam": msg_param.to_string(),
                 }),
             )
@@ -311,7 +310,7 @@ impl Channel for DingTalkChannel {
                 serde_json::json!({
                     "robotCode": self.client_id,
                     "userIds": [&message.recipient],
-                    "msgKey": "sampleMarkdown",
+                    "msgKey": "sampleText",
                     "msgParam": msg_param.to_string(),
                 }),
             )
@@ -345,6 +344,12 @@ impl Channel for DingTalkChannel {
                     .and_then(|v| v.as_str())
                     .or_else(|| json.get("message").and_then(|v| v.as_str()))
                     .unwrap_or("unknown error");
+                if resp_text.contains("staffId.notExisted") || app_msg.contains("staff") {
+                    tracing::warn!(
+                        "DingTalk send: target user ID not found (staffId.notExisted). \
+                         Ensure the recipient is an internal staff of the same org as the robot."
+                    );
+                }
                 anyhow::bail!("DingTalk API send rejected (code={app_code}): {app_msg}");
             }
         }

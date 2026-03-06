@@ -817,7 +817,11 @@ fn build_channel_system_prompt(
              reply_target={reply_target}. When scheduling delayed messages or reminders \
              via cron_add for this conversation, use delivery={{\"mode\":\"announce\",\
              \"channel\":\"{channel_name}\",\"to\":\"{reply_target}\"}} so the message \
-             reaches the user."
+             reaches the user. For one-time reminders like 'X minutes later', \
+             use job_type='agent' with schedule.kind='at' (RFC3339 timestamp). \
+             Do not use schedule.kind='every' for one-time requests, and never pass \
+             plain text or pseudo-commands (for example dingtalk:send_message(...)) \
+             as shell command strings."
         );
         prompt.push_str(&context);
     }
